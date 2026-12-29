@@ -1,6 +1,6 @@
 {
   "name": "@dupes/cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "One command to run self-hostable Dupes apps: Feedback (a Canny alternative) and Forms (a Typeform alternative).",
   "homepage": "https://dupes.sh",
   "repository": {
@@ -16,7 +16,7 @@
     "dupe": "bin/dupe.mjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "license": "Apache-2.0",
   "files": [
@@ -31,7 +31,6 @@
   },
   "dependencies": {
     "@hono/node-server": "1.19.17",
-    "better-sqlite3": "12.11.1",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.13",
     "tsx": "4.23.15",

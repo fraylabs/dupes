@@ -34,6 +34,12 @@ jobs:
         env:
           RELEASE_VERSION: ${{ inputs.version }}
       - run: bash scripts/smoke-release.sh
+      # The oldest Node the package supports, with the npm it came with.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.13.0
+          package-manager-cache: false
+      - run: bash scripts/smoke-release.sh 10
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dupes-cli-release

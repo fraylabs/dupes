@@ -6,7 +6,7 @@ One command to run a self-hostable app:
 npx @dupes/cli up feedback
 ```
 
-Node 22+ is required. The CLI uses Docker if available, with a Node fallback. Persistent data stays in the current folder's `feedback-data/` (or `DATA_DIR`), outside npm's temporary package cache.
+Node 22.13+ is required. The CLI uses Docker if available, with a Node fallback. Persistent data stays in the current folder's `feedback-data/` (or `DATA_DIR`), outside npm's temporary package cache.
 
 Use `npx @dupes/cli up forms` for Forms, with its own `forms-data/` folder. `dupe list`, `dupe up feedback|forms --node`, `dupe import canny`, `dupe import typeform --form FORM_ID`, and `dupe mcp feedback|forms --client codex` are also available. Hosted setup uses private `DUPES_PLATFORM_URL` and `DUPES_PLATFORM_API_KEY` environment variables. API keys belong in the private environment, not command history.
 

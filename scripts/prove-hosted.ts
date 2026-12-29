@@ -10,7 +10,7 @@ import { openStorage } from '../dupes/feedback/src/node-storage.ts';
 import { tenantStorage } from '../packages/platform/src/tenant-storage.ts';
 import { importCanny } from '../dupes/feedback/src/importer.ts';
 import { Feedback } from '../dupes/feedback/src/service.ts';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 
 const proof=resolve('proof','hosted-'+randomUUID());mkdirSync(proof,{recursive:true,mode:0o700});
 const origin='http://127.0.0.1:8787',keyA=randomUUID()+randomUUID(),keyB=randomUUID()+randomUUID();
@@ -21,7 +21,7 @@ const results:string[]=[];
 // Exercise every core query against real composite-key tenant tables, including
 // the import and merge paths, before starting the actual workerd/D1 service.
 const sqlitePath=resolve(proof,'tenant-sql.sqlite');
-const raw=new Database(sqlitePath);raw.pragma('foreign_keys = ON');raw.exec(readFileSync('packages/platform/migrations/0001_platform.sql','utf8'));raw.close();
+const raw=new DatabaseSync(sqlitePath);raw.exec('PRAGMA foreign_keys = ON');raw.exec(readFileSync('packages/platform/migrations/0001_platform.sql','utf8'));raw.close();
 const db=openStorage(sqlitePath);
 await db.run('INSERT INTO instances(id,owner_hash,app,name,created) VALUES(?,?,?,?,?)',['a','proof','feedback','A',new Date().toISOString()]);
 await db.run('INSERT INTO instances(id,owner_hash,app,name,created) VALUES(?,?,?,?,?)',['b','proof','feedback','B',new Date().toISOString()]);

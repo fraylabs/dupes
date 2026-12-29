@@ -1,6 +1,6 @@
 # Forms agent setup
 
-Forms is a free, self-hostable alternative to Typeform. Run `npx @dupes/cli up forms`, or `node packages/cli/bin/dupe.mjs up forms` from a checkout. Node 22+ is required. Docker is selected when available; `--node` forces the Node process. Persistent data is in `data/forms/` from the checkout or `forms-data/` for the packaged CLI (override `DATA_DIR`).
+Forms is a free, self-hostable alternative to Typeform. Run `npx @dupes/cli up forms`, or `node packages/cli/bin/dupe.mjs up forms` from a checkout. Node 22.13+ is required. Docker is selected when available; `--node` forces the Node process. Persistent data is in `data/forms/` from the checkout or `forms-data/` for the packaged CLI (override `DATA_DIR`).
 
 Sign in using the private `admin-api-key` file, or privately configure `ADMIN_API_KEY` (32+ characters) on the first start. Never print, commit or paste that key into a public issue. Hosted `dupe up forms --hosted` returns the workspace URL, private admin key and MCP endpoint just like Feedback. The CLI saves keys in a mode-0600 file; configure platform credentials privately.
 

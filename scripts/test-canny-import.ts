@@ -4,7 +4,7 @@ import { readFileSync,mkdtempSync,rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { openStorage } from '../dupes/feedback/src/node-storage.ts';
 import { tenantStorage } from '../packages/platform/src/tenant-storage.ts';
 import { importCanny } from '../dupes/feedback/src/importer.ts';
@@ -14,7 +14,7 @@ import { hash } from '../dupes/feedback/src/auth.ts';
 
 const fixture=JSON.parse(readFileSync('fixtures/canny.json','utf8'));
 const dir=mkdtempSync(join(tmpdir(),'canny-import-'));
-const file=join(dir,'db.sqlite'),raw=new Database(file);raw.pragma('foreign_keys = ON');
+const file=join(dir,'db.sqlite'),raw=new DatabaseSync(file);raw.exec('PRAGMA foreign_keys = ON');
 for(const m of ['0001_platform.sql'])raw.exec(readFileSync('sites/dupes.sh/migrations/'+m,'utf8'));raw.close();
 const db=openStorage(file);
 for(const t of ['cli','hosted','http'])await db.run('INSERT INTO instances(id,owner_hash,app,name,created) VALUES(?,?,?,?,?)',[t,'test','feedback',t,new Date().toISOString()]);

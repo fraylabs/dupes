@@ -17,7 +17,10 @@ const run=(bin,params,options={})=>{const r=spawnSync(bin,params,{cwd:root,stdio
 const docker=()=>!args.includes('--node')&&spawnSync('docker',['info'],{stdio:'ignore'}).status===0;
 function image(){run('docker',['build','-t',imageTag,root]);}
 function ensureNode(){try{require.resolve('tsx');}catch{console.log('Preparing application dependencies…');run('npm',[existsSync(resolve(root,'package-lock.json'))?'ci':'install']);}}
-function node(script,params=[],env={}) {ensureNode();const child=spawn(process.execPath,['--import',require.resolve('tsx'),resolve(root,script),...params],{cwd:root,stdio:'inherit',env:{...process.env,DATA_DIR:data,...env}});for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>child.kill(signal));child.on('error',()=>{console.error('Could not start application');process.exit(1);});child.on('exit',(code,signal)=>process.exit(code??(signal?130:1)));}
+// The database is Node's own SQLite: built in from 22.13, still labelled experimental on some versions.
+const quiet='--disable-warning=ExperimentalWarning';
+function checkNode(){const [major,minor]=process.versions.node.split('.').map(Number);if(major<22||(major===22&&minor<13))throw Error('Dupes needs Node 22.13 or newer, and this is Node '+process.versions.node+'. Update Node, or start Docker, then run the command again.');}
+function node(script,params=[],env={}) {checkNode();ensureNode();const child=spawn(process.execPath,[quiet,'--import',require.resolve('tsx'),resolve(root,script),...params],{cwd:root,stdio:'inherit',env:{...process.env,DATA_DIR:data,...env}});for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>child.kill(signal));child.on('error',()=>{console.error('Could not start application');process.exit(1);});child.on('exit',(code,signal)=>process.exit(code??(signal?130:1)));}
 function dockerArgs(){mkdirSync(data,{recursive:true,mode:0o700});return ['run','--rm','--init',...(process.getuid?['--user',process.getuid()+':'+process.getgid()]:[]),'-v',data+':/data'];}
 function platformURL(){const value=opt('--platform')||process.env.DUPES_PLATFORM_URL;if(!value)throw Error('Set DUPES_PLATFORM_URL or --platform <url>.');const url=new URL(value);if(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)))throw Error('Hosted access requires HTTPS (loopback HTTP allowed for development).');if(url.username||url.password)throw Error('Pass credentials through environment variables.');return url;}
 try {
@@ -45,16 +48,16 @@ try {
       const instance=await response.json();if(!instance.id||!instance.adminApiKey)throw Error('Provisioning returned an invalid result; check your instances before retrying.');
       mkdirSync(data,{recursive:true,mode:0o700});const file=resolve(data,'hosted-'+instance.id+'.json');writeFileSync(file,JSON.stringify(instance,null,2)+'\n',{mode:0o600,flag:'wx'});chmodSync(file,0o600);
       console.log('Hosted '+appName+': '+instance.url+'\nMCP: '+instance.mcpEndpoint+'\nPrivate admin key saved in '+file);
-    }else if(docker()){image();const flags=dockerArgs();flags.push('-p',(process.env.HOST||'127.0.0.1')+':'+port+':3000');for(const name of ['ADMIN_PASSWORD','ADMIN_API_KEY','SSO_SECRET','SITE_NAME','PUBLIC_ORIGIN','RESEND_API_KEY','EMAIL_FROM'])if(process.env[name])flags.push('-e',name);run('docker',[...flags,imageTag,'node','--import','tsx','dupes/'+appId+'/src/node.ts']);}
+    }else if(docker()){image();const flags=dockerArgs();flags.push('-p',(process.env.HOST||'127.0.0.1')+':'+port+':3000');for(const name of ['ADMIN_PASSWORD','ADMIN_API_KEY','SSO_SECRET','SITE_NAME','PUBLIC_ORIGIN','RESEND_API_KEY','EMAIL_FROM'])if(process.env[name])flags.push('-e',name);run('docker',[...flags,imageTag,'node',quiet,'--import','tsx','dupes/'+appId+'/src/node.ts']);}
     else node('dupes/'+appId+'/src/node.ts');
   }else if(command==='import'&&product==='canny') {
     const fixture=opt('--fixture'),key=opt('--key')||process.env.CANNY_API_KEY;
     if(!fixture&&!key)throw Error('Set CANNY_API_KEY, use --key <key>, or --fixture <snapshot.json>.');
-    if(docker()) {image();const flags=dockerArgs();if(fixture)flags.push('-v',resolve(fixture)+':/import/snapshot.json:ro');else flags.push('-e','CANNY_API_KEY');run('docker',[...flags,'dupes-feedback:local','node','--import','tsx','dupes/feedback/src/import-cli.ts',...(fixture?['--fixture','/import/snapshot.json']:[])],{env:{...process.env,...(key?{CANNY_API_KEY:key}:{})}});}
+    if(docker()) {image();const flags=dockerArgs();if(fixture)flags.push('-v',resolve(fixture)+':/import/snapshot.json:ro');else flags.push('-e','CANNY_API_KEY');run('docker',[...flags,'dupes-feedback:local','node',quiet,'--import','tsx','dupes/feedback/src/import-cli.ts',...(fixture?['--fixture','/import/snapshot.json']:[])],{env:{...process.env,...(key?{CANNY_API_KEY:key}:{})}});}
     else node('dupes/feedback/src/import-cli.ts',fixture?['--fixture',resolve(fixture)]:[],key?{CANNY_API_KEY:key}:{});
   }else if(command==='import'&&product==='typeform') {
     const fixture=opt('--fixture'),key=opt('--key')||process.env.TYPEFORM_API_KEY,formId=opt('--form');if(!fixture&&(!key||!formId))throw Error('Set TYPEFORM_API_KEY privately and --form <id>, or use --fixture <definition.json>.');
-    if(docker()){image();const flags=dockerArgs();if(fixture)flags.push('-v',resolve(fixture)+':/import/definition.json:ro');else flags.push('-e','TYPEFORM_API_KEY');run('docker',[...flags,imageTag,'node','--import','tsx','dupes/forms/src/import-cli.ts',...(fixture?['--fixture','/import/definition.json']:['--form',formId])],{env:{...process.env,...(key?{TYPEFORM_API_KEY:key}:{})}});}
+    if(docker()){image();const flags=dockerArgs();if(fixture)flags.push('-v',resolve(fixture)+':/import/definition.json:ro');else flags.push('-e','TYPEFORM_API_KEY');run('docker',[...flags,imageTag,'node',quiet,'--import','tsx','dupes/forms/src/import-cli.ts',...(fixture?['--fixture','/import/definition.json']:['--form',formId])],{env:{...process.env,...(key?{TYPEFORM_API_KEY:key}:{})}});}
     else node('dupes/forms/src/import-cli.ts',fixture?['--fixture',resolve(fixture)]:['--form',formId],key?{TYPEFORM_API_KEY:key}:{});
   }else if(command==='mcp'&&['feedback','forms','workspace'].includes(product)) {
     const workspace=product==='workspace',server=workspace?'dupes':appId;

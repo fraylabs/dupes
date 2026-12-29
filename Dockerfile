@@ -12,4 +12,4 @@ USER node
 ENV DATA_DIR=/data HOST=0.0.0.0 PORT=3000
 VOLUME /data
 EXPOSE 3000
-CMD ["node","--import","tsx","dupes/feedback/src/node.ts"]
+CMD ["node","--disable-warning=ExperimentalWarning","--import","tsx","dupes/feedback/src/node.ts"]

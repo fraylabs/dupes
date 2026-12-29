@@ -10,7 +10,7 @@ npx @dupes/cli up feedback
 
 From a checkout, run `npm ci` and then `node packages/cli/bin/dupe.mjs up feedback`. Releases are documented in [RELEASING.md](RELEASING.md).
 
-Open http://localhost:3000. The command uses Docker when its daemon is available; otherwise it prepares Node dependencies and starts the same app. Node 22+ is required for the CLI. `--node` explicitly selects Node. After `npm ci`, `npx dupe` is available as the workspace binary.
+Open http://localhost:3000. The command uses Docker when its daemon is available; otherwise it prepares Node dependencies and starts the same app. Node 22.13+ is required for the CLI. `--node` explicitly selects Node. After `npm ci`, `npx dupe` is available as the workspace binary.
 
 The packaged CLI stores Feedback data in `./feedback-data/`; the source checkout uses `./data`. Inside:  one SQLite database and the private `admin-password` file. Read the password locally and sign in at `/admin`; it is never logged. Alternatively set a private `ADMIN_PASSWORD` (12+ characters) on the first start. Subsequent starts retain the stored password hash. Keep the data directory private, and back it up with SQLite's backup API or while the service is stopped. Restore the complete directory before starting.
 

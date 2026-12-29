@@ -1,6 +1,6 @@
 # Feedback agent setup
 
-Start from the repository root with `node packages/cli/bin/dupe.mjs up feedback`. Node 22+ or Docker is required. The first start prepares Node dependencies when Docker is unavailable. Persistent data is in `data/` (override `DATA_DIR`). Never commit that directory or any key/password.
+Start from the repository root with `node packages/cli/bin/dupe.mjs up feedback`. Node 22.13+ or Docker is required. The first start prepares Node dependencies when Docker is unavailable. Persistent data is in `data/` (override `DATA_DIR`). Never commit that directory or any key/password.
 
 Sign in at `/admin` using the private `data/admin-password` file, or the password configured for the first start. Create an API key and store it in your client's private environment as `FEEDBACK_API_KEY`.
 
