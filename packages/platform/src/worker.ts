@@ -75,7 +75,7 @@ async function usage(db:Storage,instance:Instance) {
   return {requests:instance.requests,storageBytes:Number(row?.bytes||0),storageMetric:'logical UTF-8 field bytes; shared indexes/page overhead excluded'};
 }
 export const instanceInput=z.object({app:z.enum(['feedback','forms','faults']),name:z.string().trim().min(1).max(100)});
-export const instanceLimitError='Free hosted workspaces can have one instance. Use or delete your existing instance before creating another.';
+const instanceLimitError='Free hosted workspaces can have one instance. Use or delete your existing instance before creating another.';
 // One instance's writes for D1's atomic batch. Callers run them in a batch
 // (signup adds its workspace rows to the same one), then check the row exists.
 export async function provisionInstance(owner:string,input:z.infer<typeof instanceInput>) {

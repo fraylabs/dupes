@@ -13,8 +13,8 @@ import { Feedback } from '../dupes/feedback/src/service.ts';
 import { DatabaseSync } from 'node:sqlite';
 
 const proof=resolve('proof','hosted-'+randomUUID());mkdirSync(proof,{recursive:true,mode:0o700});
-const origin='http://127.0.0.1:8787',keyA=randomUUID()+randomUUID(),keyB=randomUUID()+randomUUID();
-const vars=resolve('packages/platform/.dev.vars');writeFileSync(vars,'PLATFORM_API_KEYS="'+keyA+','+keyB+'"\n',{mode:0o600});
+const origin='http://127.0.0.1:8787',keyA=randomUUID()+randomUUID(),keyB=randomUUID()+randomUUID(),keyC=randomUUID()+randomUUID(),keyD=randomUUID()+randomUUID();
+const vars=resolve('packages/platform/.dev.vars');writeFileSync(vars,'PLATFORM_API_KEYS="'+[keyA,keyB,keyC,keyD].join(',')+'"\n',{mode:0o600});
 const config='packages/platform/wrangler.jsonc';const state=resolve(proof,'wrangler-state');
 const env={...process.env,WRANGLER_SEND_METRICS:'false'};
 const results:string[]=[];
@@ -47,10 +47,11 @@ try {
   async function request(path:string,method='GET',body?:any,key=keyA,expected=200){const r=await fetch(origin+path,{method,headers:{Authorization:'Bearer '+key,Origin:origin,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});assert.equal(r.status,expected,path+' HTTP status');return r.json();}
   await request('/v1/instances','POST',{app:'feedback',name:'No auth'},'bad',401);
   const first=await request('/v1/instances','POST',{app:'feedback',name:'Alpha workspace'},keyA,201);
-  const second=await request('/v1/instances','POST',{app:'feedback',name:'Beta workspace'},keyA,201);
+  const second=await request('/v1/instances','POST',{app:'feedback',name:'Beta workspace'},keyC,201);
+  await request('/v1/instances','POST',{app:'feedback',name:'One too many'},keyA,409);
   const third=await request('/v1/instances','POST',{app:'feedback',name:'Other account'},keyB,201);
   assert.ok(first.adminApiKey&&first.url&&first.mcpEndpoint);
-  assert.equal((await request('/v1/instances')).length,2);assert.equal((await request('/v1/instances','GET',undefined,keyB)).length,1);
+  assert.equal((await request('/v1/instances')).length,1);assert.equal((await request('/v1/instances','GET',undefined,keyB)).length,1);
   await request('/v1/instances/'+first.id,'GET',undefined,keyB,404);await request('/v1/instances/'+first.id,'DELETE',undefined,keyB,404);
   const p1='/i/'+first.id,p2='/i/'+second.id;
   const initial=await request(p1+'/api/posts','POST',{boardId:'ideas',title:'Alpha idea',details:'Tenant A content'},first.adminApiKey,201);
@@ -67,11 +68,11 @@ try {
   const meter=await request('/v1/instances/'+first.id);assert.ok(meter.usage.requests>=7);assert.ok(meter.usage.storageBytes>0);
   mcp=new Client({name:'Hosted proof',version:'1.0.0'});await mcp.connect(new StreamableHTTPClientTransport(new URL(first.mcpEndpoint),{requestInit:{headers:{Authorization:'Bearer '+first.adminApiKey}}}));assert.equal((await mcp.listTools()).tools.length,5);assert.ok(!(await mcp.callTool({name:'top_requests',arguments:{limit:5}})).isError);
   results.push('Wrangler local D1: authenticated provision/GET/list, owner isolation, API-key/read/write/private-board/changelog isolation, request/storage usage, MCP answered');
-  const cli=spawnSync(process.execPath,['packages/cli/bin/dupe.mjs','up','feedback','--hosted','--name','CLI hosted workspace'],{env:{...env,DUPES_PLATFORM_URL:origin,DUPES_PLATFORM_API_KEY:keyA,DATA_DIR:proof},encoding:'utf8'});assert.equal(cli.status,0);assert.ok(!cli.stdout.includes(keyA));const file=readdirSync(proof).find(f=>f.startsWith('hosted-')&&f.endsWith('.json'));assert.ok(file);assert.equal(statSync(resolve(proof,file)).mode&0o777,0o600);const saved=JSON.parse(readFileSync(resolve(proof,file),'utf8'));assert.ok(!cli.stdout.includes(saved.adminApiKey));assert.ok((await fetch(saved.url+'/health')).ok);results.push('dupe up feedback --hosted provisioned a live local instance, saved key0600 and kept credentials out of stdout');
+  const cli=spawnSync(process.execPath,['packages/cli/bin/dupe.mjs','up','feedback','--hosted','--name','CLI hosted workspace'],{env:{...env,DUPES_PLATFORM_URL:origin,DUPES_PLATFORM_API_KEY:keyD,DATA_DIR:proof},encoding:'utf8'});assert.equal(cli.status,0);assert.ok(!cli.stdout.includes(keyD));const file=readdirSync(proof).find(f=>f.startsWith('hosted-')&&f.endsWith('.json'));assert.ok(file);assert.equal(statSync(resolve(proof,file)).mode&0o777,0o600);const saved=JSON.parse(readFileSync(resolve(proof,file),'utf8'));assert.ok(!cli.stdout.includes(saved.adminApiKey));assert.ok((await fetch(saved.url+'/health')).ok);results.push('dupe up feedback --hosted provisioned a live local instance, saved key0600 and kept credentials out of stdout');
   browser=await chromium.launch({headless:true,args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(first.url);await page.locator('.post-card').first().waitFor();await page.getByRole('link',{name:/Roadmap/}).click();await page.locator('.road-card').first().waitFor();assert.ok(page.url().includes(p1+'/roadmap'));
   await page.goto(first.adminUrl);await page.getByLabel('Admin API key').fill(first.adminApiKey);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('heading',{name:'Keep good ideas moving.'}).waitFor();await page.screenshot({path:resolve('proof','hosted-admin.png'),fullPage:true});
   await page.goto(second.adminUrl);await page.getByLabel('Admin API key').waitFor();assert.ok(await page.getByLabel('Admin API key').isVisible());assert.deepEqual(errors,[]);results.push('Hosted browser URLs/assets/navigation and key login work; admin session remains isolated from another instance');
   await mcp.close();mcp=undefined;
   await request('/v1/instances/'+first.id,'DELETE');await request('/i/'+first.id+'/health','GET',undefined,'',404);assert.ok((await request(p2+'/health','GET',undefined,'')).ok);await request('/v1/instances/'+third.id,'DELETE',undefined,keyB);results.push('Deletion removed tenant content/credentials and routes; another tenant stayed healthy');
   writeFileSync(resolve('proof','hosted-result.json'),JSON.stringify({ok:true,results},null,2));for(const result of results)console.log('PASS '+result);
-}finally {await browser?.close();await mcp?.close();worker.kill('SIGTERM');await new Promise(r=>{worker.once('exit',r);setTimeout(()=>{worker.kill('SIGKILL');r(undefined);},3000).unref();});if(logs)writeFileSync(resolve(proof,'wrangler-private.log'),logs,{mode:0o600});unlinkSync(vars);}
+}finally {await browser?.close();await mcp?.close();worker.kill('SIGTERM');if(worker.exitCode===null&&worker.signalCode===null)await new Promise(r=>{worker.once('exit',r);setTimeout(()=>{worker.kill('SIGKILL');r(undefined);},3000).unref();});if(logs)writeFileSync(resolve(proof,'wrangler-private.log'),logs,{mode:0o600});unlinkSync(vars);}
