@@ -5,7 +5,15 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 archive=$(ls "$root"/release/dupes-cli-*.tgz)
 work=$(mktemp -d)
-stop() { local p; for p in $(jobs -p); do pkill -P "$p" 2>/dev/null || true; kill "$p" 2>/dev/null || true; done; }
+# npx starts the app through a few other processes, so each app gets its own group and stops as a whole.
+stop() {
+  local p
+  for p in $(jobs -p); do
+    kill -- "-$p" 2>/dev/null || true
+    for _ in $(seq 20); do kill -0 -- "-$p" 2>/dev/null || break; sleep .5; done
+    kill -9 -- "-$p" 2>/dev/null || true
+  done
+}
 trap 'stop; rm -rf "$work"' EXIT
 port=3140
 [ $# -gt 0 ] || set -- 11 12
@@ -21,7 +29,7 @@ for version in "$@"; do
     dupe list >/dev/null
     for app in feedback forms; do
       port=$((port+1)); url=http://127.0.0.1:$port
-      PORT=$port DATA_DIR=$dir/$app dupe up "$app" --node >"$app.log" 2>&1 &
+      set -m; PORT=$port DATA_DIR=$dir/$app dupe up "$app" --node >"$app.log" 2>&1 </dev/null & set +m
       for _ in $(seq 120); do curl --fail --silent --max-time 5 "$url/health" && break; kill -0 $! 2>/dev/null || break; sleep .5; done
       curl --fail --silent --output /dev/null --max-time 5 "$url/health" || { cat "$app.log"; echo "$app did not start."; exit 1; }
       echo
