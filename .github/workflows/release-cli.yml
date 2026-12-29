@@ -1,0 +1,74 @@
+# Publishes @dupes/cli with npm trusted publishing. Started by hand only; see RELEASING.md.
+# npm trusts this exact filename. Renaming the file or the environment stops releases.
+name: Release CLI
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit SHA to release. Must be the current tip of main.
+        type: string
+        required: true
+      version:
+        description: Version in packages/cli/package.json, for example 0.1.2
+        type: string
+        required: true
+      publish:
+        description: Publish to npm. Leave off to only build and test.
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: release-cli
+  cancel-in-progress: false
+jobs:
+  package:
+    uses: ./.github/workflows/package-cli.yml
+    with:
+      commit: ${{ inputs.commit }}
+      version: ${{ inputs.version }}
+  publish:
+    needs: package
+    if: inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'fraylabs/dupes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dupes-cli-release
+          path: release
+      - run: npm run release:publish -- --ci --confirm
+        env:
+          RELEASE_COMMIT: ${{ inputs.commit }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_SHA256: ${{ needs.package.outputs.sha256 }}
+  confirm:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dupes-cli-release
+          path: release
+      - run: npm run release:confirm
